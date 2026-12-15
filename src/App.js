@@ -3,6 +3,7 @@ import { supabase, supabaseConfigured } from './supabaseClient';
 import './App.css';
 
 const STORAGE_KEY = 'hf-playground-conversations';
+const TOKEN_STORAGE_KEY = 'hf-api-token';
 const ENDPOINT = '/api/chat';
 const MODELS = [
   { id: 'meta-llama/Llama-3.1-8B-Instruct', name: 'Llama 3.1', detail: 'A capable all-rounder' },
@@ -78,6 +79,14 @@ function loadChats() {
   }
 }
 
+function loadApiToken() {
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
 function App() {
   const [initialData] = useState(loadChats);
   const [chats, setChats] = useState(initialData.chats);
@@ -98,6 +107,10 @@ function App() {
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authMessage, setAuthMessage] = useState('');
+  const [apiToken, setApiToken] = useState(loadApiToken);
+  const [tokenDraft, setTokenDraft] = useState('');
+  const [tokenOpen, setTokenOpen] = useState(false);
+  const [tokenError, setTokenError] = useState('');
   const [modelOpen, setModelOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [chatMenuId, setChatMenuId] = useState(null);
@@ -125,6 +138,41 @@ function App() {
     setAuthRoute(null);
     setAuthError('');
     setAuthMessage('');
+  }
+  function openTokenModal() {
+    setTokenDraft(apiToken);
+    setTokenError('');
+    setTokenOpen(true);
+  }
+
+  function handleTokenSubmit(event) {
+    event.preventDefault();
+    const token = tokenDraft.trim();
+    if (!token) {
+      setTokenError('Enter a Hugging Face token.');
+      return;
+    }
+
+    try {
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+      setApiToken(token);
+      setTokenOpen(false);
+      setTokenError('');
+    } catch {
+      setTokenError('The token could not be saved in this browser.');
+    }
+  }
+
+  function removeApiToken() {
+    try {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+      setApiToken('');
+      setTokenDraft('');
+      setTokenOpen(false);
+      setTokenError('');
+    } catch {
+      setTokenError('The token could not be removed in this browser.');
+    }
   }
 
   useEffect(() => {
@@ -220,6 +268,7 @@ function App() {
         setModelOpen(false);
         setSidebarOpen(false);
         setChatMenuId(null);
+        setTokenOpen(false);
       }
     }
     window.addEventListener('keydown', handleShortcut);
@@ -323,7 +372,10 @@ function App() {
     try {
       const response = await fetch(ENDPOINT, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}),
+        },
         body: JSON.stringify({
           model: modelId,
           messages: [
@@ -603,6 +655,14 @@ function App() {
             </div>
           </div>
           <div className="topbar-actions">
+            <button
+              className="sign-in-button token-button"
+              type="button"
+              onClick={openTokenModal}
+              aria-label={apiToken ? 'Manage Hugging Face token' : 'Add Hugging Face token'}
+            >
+              {apiToken ? 'Token added' : 'Add token'}
+            </button>
             {authUser ? (
               <button className="sign-in-button" type="button" onClick={handleSignOut} disabled={authBusy || authLoading}>
                 {authBusy ? 'Signing out…' : 'Sign out'}
@@ -677,6 +737,53 @@ function App() {
           <p className="disclaimer">Models can make mistakes. Check important information.</p>
         </div>
       </section>
+
+      {tokenOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setTokenOpen(false);
+          }}
+        >
+          <section className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="token-title">
+            <button className="modal-close icon-button" aria-label="Close token settings" onClick={() => setTokenOpen(false)}>
+              <Icon name="close" />
+            </button>
+            <div className="modal-icon"><Icon name="lock" size={20} /></div>
+            <p className="modal-eyebrow">HUGGING FACE ACCESS</p>
+            <h2 id="token-title">Add a token</h2>
+            <p className="modal-description">Add your Hugging Face token to authenticate model requests from this browser.</p>
+            <form onSubmit={handleTokenSubmit}>
+              <label className="token-label" htmlFor="api-token">Hugging Face token</label>
+              <input
+                id="api-token"
+                type="password"
+                autoComplete="off"
+                value={tokenDraft}
+                onChange={(event) => {
+                  setTokenDraft(event.target.value);
+                  setTokenError('');
+                }}
+                placeholder="hf_..."
+              />
+              {tokenError && <p className="connection-error" role="alert">{tokenError}</p>}
+              <div className="modal-actions">
+                {apiToken && (
+                  <button className="disconnect-button" type="button" onClick={removeApiToken}>Remove token</button>
+                )}
+                <button className="save-token-button" type="submit" disabled={!tokenDraft.trim()}>
+                  Save token
+                </button>
+              </div>
+            </form>
+            <div className="privacy-note">
+              <Icon name="lock" size={13} />
+              <span>Your token is stored only in this browser and sent to the Hugging Face router.</span>
+            </div>
+          </section>
+        </div>
+      )}
 
     </main>
   );

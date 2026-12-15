@@ -20,6 +20,7 @@ const originalScrollIntoView = Element.prototype.scrollIntoView;
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = jest.fn();
+  window.localStorage.removeItem('hf-api-token');
   supabase.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
   supabase.auth.onAuthStateChange.mockReturnValue({
     data: { subscription: { unsubscribe: jest.fn() } },
@@ -163,4 +164,37 @@ test('runs the OpenAI CI diagnosis with the signed-in Supabase session', async (
     body: JSON.stringify({ logs: 'FAILED test_example.py::test_request' }),
   }));
   expect(screen.getByText('OpenAI')).toBeInTheDocument();
+});
+
+test('adds a Hugging Face token and uses it for model requests', async () => {
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ choices: [{ message: { content: 'Token-authenticated response.' } }] }),
+  });
+  render(<App />);
+
+  fireEvent.click(screen.getByRole('button', { name: /add hugging face token/i }));
+  const tokenDialog = within(screen.getByRole('dialog', { name: /add a token/i }));
+  fireEvent.change(tokenDialog.getByLabelText(/hugging face token/i), {
+    target: { value: 'hf_test-token' },
+  });
+  fireEvent.click(tokenDialog.getByRole('button', { name: /save token/i }));
+
+  expect(window.localStorage.getItem('hf-api-token')).toBe('hf_test-token');
+  expect(screen.getByRole('button', { name: /manage hugging face token/i })).toBeInTheDocument();
+
+  fireEvent.change(screen.getByRole('textbox', { name: /message/i }), {
+    target: { value: 'Hello' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /send message/i }));
+
+  expect(await screen.findByText('Token-authenticated response.')).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledWith(
+    '/api/chat',
+    expect.objectContaining({
+      headers: expect.objectContaining({
+        Authorization: 'Bearer hf_test-token',
+      }),
+    }),
+  );
 });
