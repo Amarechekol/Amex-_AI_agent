@@ -4,7 +4,11 @@ module.exports = async function chat(req, res) {
     return res.status(405).json({ error: 'Only POST requests are supported.' });
   }
 
-  const token = process.env.HF_TOKEN || process.env.HUGGINGFACE_TOKEN || process.env.REACT_APP_HF_TOKEN;
+  const authorization = req.headers?.authorization;
+  const browserToken = typeof authorization === 'string'
+    ? authorization.match(/^Bearer\s+(.+)$/i)?.[1].trim()
+    : '';
+  const token = browserToken || process.env.HF_TOKEN || process.env.HUGGINGFACE_TOKEN || process.env.REACT_APP_HF_TOKEN;
   if (!token) {
     return res.status(503).json({ error: 'The server is missing its Hugging Face token configuration.' });
   }
