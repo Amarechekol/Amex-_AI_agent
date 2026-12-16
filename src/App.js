@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, supabaseConfigured } from './supabaseClient';
+import { postJson } from './apiClient';
 import './App.css';
 
 const STORAGE_KEY = 'hf-playground-conversations';
@@ -370,13 +371,9 @@ function App() {
     setSending(true);
 
     try {
-      const response = await fetch(ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}),
-        },
-        body: JSON.stringify({
+      const result = await postJson(
+        ENDPOINT,
+        {
           model: modelId,
           messages: [
             { role: 'system', content: 'You are a helpful, clear, and thoughtful AI assistant.' },
@@ -385,13 +382,9 @@ function App() {
           temperature: 0.7,
           max_tokens: 1024,
           stream: false,
-        }),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok) {
-        const detail = result?.error || `Request failed with status ${response.status}.`;
-        throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
-      }
+        },
+        apiToken ? { Authorization: `Bearer ${apiToken}` } : {},
+      );
       const answer = result?.choices?.[0]?.message?.content ?? result?.answer;
       if (typeof answer !== 'string' || !answer.trim()) {
         throw new Error('The model returned an empty response. Try again or choose another model.');
@@ -435,22 +428,13 @@ function App() {
       setSidebarOpen(false);
       setDraft('');
       setDiagnoseMode(false);
-      setSending(true);
       setDiagnosing(true);
 
-      const response = await fetch('/api/diagnose', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ logs }),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok) {
-        const detail = result?.error || `Request failed with status ${response.status}.`;
-        throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail));
-      }
+      const result = await postJson(
+        '/api/diagnose',
+        { logs },
+        { Authorization: `Bearer ${accessToken}` },
+      );
       if (typeof result?.output_text !== 'string' || !result.output_text.trim()) {
         throw new Error('OpenAI returned an empty response. Try again.');
       }
