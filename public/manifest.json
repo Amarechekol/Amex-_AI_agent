@@ -1,9 +1,9 @@
 {
-  "short_name": "W2R",
-  "name": "WISDOM-TO-REACH",
+  "short_name": "Awaki",
+  "name": "Awaki.AI",
   "icons": [
     {
-      "src": "amex-ai-logo.png",
+      "src": "awaki-logo.png",
       "type": "image/png",
       "sizes": "512x512"
     }

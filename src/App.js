@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, supabaseConfigured } from './supabaseClient';
 import { postJson } from './apiClient';
+import { loadApiToken, loadChats, makeChat, STORAGE_KEY, TOKEN_STORAGE_KEY } from './appStorage';
 import './App.css';
 
-const STORAGE_KEY = 'hf-playground-conversations';
-const TOKEN_STORAGE_KEY = 'hf-api-token';
 const ENDPOINT = '/api/chat';
+const LOGO_SRC = `${process.env.PUBLIC_URL}/awaki-logo.png`;
 const MODELS = [
   { id: 'meta-llama/Llama-3.1-8B-Instruct', name: 'Llama 3.1', detail: 'A capable all-rounder' },
   { id: 'Qwen/Qwen2.5-7B-Instruct', name: 'Qwen 2.5', detail: 'Fast and versatile' },
@@ -40,52 +40,11 @@ function Icon({ name, size = 18 }) {
   return <svg {...shared}>{paths[name]}</svg>;
 }
 
-function makeChat() {
-  return { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, title: 'New conversation', messages: [], updatedAt: Date.now() };
-}
-
 function getAuthRoute() {
   const path = window.location.pathname.replace(/\/+$/, '');
   if (path === '/auth/signup') return 'sign-up';
   if (path === '/auth/login') return 'sign-in';
   return null;
-}
-
-function loadChats() {
-  let serialized;
-  try {
-    serialized = window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return { chats: [], error: 'Saved conversations are unavailable in this browser.' };
-  }
-  if (!serialized) return { chats: [], error: '' };
-  try {
-    const saved = JSON.parse(serialized);
-    const valid = Array.isArray(saved) && saved.every((chat) =>
-      chat &&
-      typeof chat.id === 'string' &&
-      typeof chat.title === 'string' &&
-      typeof chat.updatedAt === 'number' &&
-      Array.isArray(chat.messages) &&
-      chat.messages.every((message) =>
-        message &&
-        typeof message.id === 'string' &&
-        ['user', 'assistant'].includes(message.role) &&
-        typeof message.content === 'string'));
-    return valid
-      ? { chats: saved, error: '' }
-      : { chats: [], error: 'Saved conversations were invalid and could not be loaded.' };
-  } catch {
-    return { chats: [], error: 'Saved conversations were invalid and could not be loaded.' };
-  }
-}
-
-function loadApiToken() {
-  try {
-    return window.localStorage.getItem(TOKEN_STORAGE_KEY) || '';
-  } catch {
-    return '';
-  }
 }
 
 function App() {
@@ -462,12 +421,12 @@ function App() {
       <main className={`auth-screen${darkMode ? ' theme-dark' : ''}`} aria-label="Account access">
         <section className="auth-card" aria-labelledby="auth-title">
           <a className="auth-brand" href="/" onClick={(event) => { event.preventDefault(); navigateToChat(); }}>
-            <span className="brand-mark auth-brand-mark">W2R</span>
-            <span>WISDOM-TO-REACH</span>
+            <img className="brand-mark auth-brand-mark" src={LOGO_SRC} alt="" />
+            <span>Awaki.AI</span>
           </a>
           <h1 id="auth-title">{authMode === 'sign-in' ? 'Welcome back' : 'Create your account'}</h1>
           <p className="auth-intro">
-            {authMode === 'sign-in' ? 'Sign in to continue to WISDOM-TO-REACH.' : 'Create an account to get started with WISDOM-TO-REACH.'}
+            {authMode === 'sign-in' ? 'Sign in to continue to Awaki.AI.' : 'Create an account to get started with Awaki.AI.'}
           </p>
 
           <div className="auth-providers" aria-label="Social sign-in options">
@@ -544,9 +503,9 @@ function App() {
     <main className={`app-shell${darkMode ? ' theme-dark' : ''}`}>
       <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
         <div className="sidebar-top">
-          <a className="brand" href="/" aria-label="WISDOM-TO-REACH home">
-            <span className="brand-mark">W2R</span>
-            <span className="brand-name">WISDOM-TO-REACH</span>
+          <a className="brand" href="/" aria-label="Awaki.AI home">
+            <img className="brand-mark" src={LOGO_SRC} alt="" />
+            <span className="brand-name">Awaki.AI</span>
           </a>
           <button className="icon-button sidebar-close" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}><Icon name="close" /></button>
         </div>
@@ -680,14 +639,14 @@ function App() {
             <div className="messages">
               {activeChat.messages.map((message) => (
                 <article key={message.id} className={`message message-${message.role}`}>
-                  {message.role === 'assistant' ? <div className="assistant-avatar"><span className="brand-mark">W2R</span></div> : <div className="user-avatar">Y</div>}
+                  {message.role === 'assistant' ? <div className="assistant-avatar"><img className="brand-mark" src={LOGO_SRC} alt="Awaki.AI" /></div> : <div className="user-avatar">Y</div>}
                   <div className="message-body">
                     <div className="message-author">{message.role === 'assistant' ? message.provider || 'Hugging Face' : 'You'}</div>
                     <div className="message-content">{message.content}</div>
                   </div>
                 </article>
               ))}
-              {sending && <article className="message message-assistant"><div className="assistant-avatar"><span className="brand-mark">W2R</span></div><div className="message-body"><div className="message-author">{diagnosing ? 'OpenAI' : 'Hugging Face'}</div><div className="thinking"><i /><i /><i /></div></div></article>}
+              {sending && <article className="message message-assistant"><div className="assistant-avatar"><img className="brand-mark" src={LOGO_SRC} alt="Awaki.AI" /></div><div className="message-body"><div className="message-author">{diagnosing ? 'OpenAI' : 'Hugging Face'}</div><div className="thinking"><i /><i /><i /></div></div></article>}
               <div ref={endRef} />
             </div>
           ) : (
